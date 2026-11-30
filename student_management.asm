@@ -1,0 +1,1208 @@
+.MODEL SMALL
+.STACK 100H
+
+.DATA
+
+ADMIN_ID DB 'ADMIN',0
+ADMIN_PASS DB 'admin123',0
+
+student_count DB 0
+student_ids DB 200 DUP(0)
+student_names DB 400 DUP(0)
+student_depts DB 200 DUP(0)
+student_marks DB 20 DUP(0)
+
+temp_id DB 10 DUP(0)
+temp_name DB 20 DUP(0)
+temp_dept DB 10 DUP(0)
+current_user DB 10 DUP(0)
+
+login_attempts DB 0
+found_index DW 0
+search_found DB 0
+
+grade_a DB 0
+grade_b DB 0
+grade_c DB 0
+grade_d DB 0
+
+msg_welcome DB 13,10
+DB 'STUDENT RECORD MANAGEMENT SYSTEM',13,10,0
+
+msg_login DB 13,10,'Enter ID: ',0
+msg_password DB 'Enter Password: ',0
+
+msg_invalid DB 13,10
+DB 'Invalid login!',13,10,0
+
+msg_locked DB 13,10
+DB '3 failed attempts. System locked!',13,10,0
+
+msg_admin_menu DB 13,10
+DB '===== ADMIN MENU =====',13,10
+DB '1. Register Student',13,10
+DB '2. Update Student',13,10
+DB '3. Delete Student',13,10
+DB '4. Enter Mark',13,10
+DB '5. Grade Distribution',13,10
+DB '6. Logout',13,10
+DB 'Enter choice: ',0
+
+msg_student_menu DB 13,10
+DB '===== STUDENT MENU =====',13,10
+DB '1. View Information',13,10
+DB '2. Logout',13,10
+DB 'Enter choice: ',0
+
+msg_register DB 13,10,'Enter Student ID: ',0
+msg_name DB 'Enter Name: ',0
+msg_dept DB 'Enter Department: ',0
+
+msg_registered DB 13,10
+DB 'Student registered successfully!',13,10,0
+
+msg_duplicate DB 13,10
+DB 'Student ID already exists!',13,10,0
+
+msg_full DB 13,10
+DB 'Student database is full!',13,10,0
+
+msg_search DB 13,10,'Enter Student ID: ',0
+
+msg_not_found DB 13,10
+DB 'Student not found!',13,10,0
+
+msg_found DB 13,10
+DB 'Student found!',13,10,0
+
+msg_update DB 13,10
+DB '1. Update Name',13,10
+DB '2. Update Department',13,10
+DB 'Enter choice: ',0
+
+msg_updated DB 13,10
+DB 'Record updated successfully!',13,10,0
+
+msg_delete DB 13,10
+DB 'Delete record? (Y/N): ',0
+
+msg_deleted DB 13,10
+DB 'Record deleted successfully!',13,10,0
+
+msg_mark DB 13,10
+DB 'Enter mark (0-100): ',0
+
+msg_mark_saved DB 13,10
+DB 'Mark saved!',13,10,0
+
+msg_invalid_mark DB 13,10
+DB 'Invalid mark! Enter a mark between 0 and 100.',13,10,0
+
+msg_grade DB 13,10
+DB '===== GRADE DISTRIBUTION =====',13,10,0
+
+msg_grade_a DB 'Grade A (80-100): ',0
+msg_grade_b DB 'Grade B (60-79): ',0
+msg_grade_c DB 'Grade C (40-59): ',0
+msg_grade_d DB 'Grade D (0-39): ',0
+
+msg_student DB ' students (',0
+msg_percent DB '%)',13,10,0
+
+msg_id DB 13,10,'ID: ',0
+msg_student_name DB 'Name: ',0
+msg_student_dept DB 'Department: ',0
+msg_student_mark DB 'Mark: ',0
+
+msg_invalid_choice DB 13,10
+DB 'Invalid choice!',13,10,0
+
+.CODE
+
+MAIN PROC
+
+MOV AX,@DATA
+MOV DS,AX
+
+LEA SI,msg_welcome
+CALL PRINT_STRING
+
+LOGIN:
+
+LEA SI,msg_login
+CALL PRINT_STRING
+
+LEA DI,temp_id
+CALL READ_STRING
+
+LEA SI,ADMIN_ID
+LEA DI,temp_id
+CALL COMPARE_STRINGS
+
+CMP AL,1
+JE ADMIN_PASSWORD
+
+LEA SI,temp_id
+LEA DI,current_user
+CALL COPY_STRING
+
+CALL FIND_STUDENT
+
+CMP search_found,1
+JE STUDENT_LOGIN
+
+JMP LOGIN_FAILED
+
+ADMIN_PASSWORD:
+
+LEA SI,msg_password
+CALL PRINT_STRING
+
+LEA DI,temp_name
+CALL READ_STRING
+
+LEA SI,ADMIN_PASS
+LEA DI,temp_name
+CALL COMPARE_STRINGS
+
+CMP AL,1
+JE ADMIN_LOGIN
+
+JMP LOGIN_FAILED
+
+ADMIN_LOGIN:
+
+MOV login_attempts,0
+JMP ADMIN_MENU
+
+STUDENT_LOGIN:
+
+MOV login_attempts,0
+JMP STUDENT_MENU
+
+LOGIN_FAILED:
+
+INC login_attempts
+
+LEA SI,msg_invalid
+CALL PRINT_STRING
+
+CMP login_attempts,3
+JAE LOCKED
+
+JMP LOGIN
+
+LOCKED:
+
+LEA SI,msg_locked
+CALL PRINT_STRING
+
+JMP EXIT_PROGRAM
+
+ADMIN_MENU:
+
+LEA SI,msg_admin_menu
+CALL PRINT_STRING
+
+CALL READ_CHAR
+
+CMP AL,'1'
+JE REGISTER_OPTION
+
+CMP AL,'2'
+JE UPDATE_OPTION
+
+CMP AL,'3'
+JE DELETE_OPTION
+
+CMP AL,'4'
+JE MARK_OPTION
+
+CMP AL,'5'
+JE GRADE_OPTION
+
+CMP AL,'6'
+JE LOGOUT
+
+LEA SI,msg_invalid_choice
+CALL PRINT_STRING
+
+JMP ADMIN_MENU
+
+REGISTER_OPTION:
+
+CALL REGISTER_STUDENT
+JMP ADMIN_MENU
+
+UPDATE_OPTION:
+
+CALL UPDATE_STUDENT
+JMP ADMIN_MENU
+
+DELETE_OPTION:
+
+CALL DELETE_STUDENT
+JMP ADMIN_MENU
+
+MARK_OPTION:
+
+CALL ENTER_MARK
+JMP ADMIN_MENU
+
+GRADE_OPTION:
+
+CALL GRADE_DISTRIBUTION
+JMP ADMIN_MENU
+
+STUDENT_MENU:
+
+LEA SI,msg_student_menu
+CALL PRINT_STRING
+
+CALL READ_CHAR
+
+CMP AL,'1'
+JE STUDENT_INFORMATION
+
+CMP AL,'2'
+JE LOGOUT
+
+LEA SI,msg_invalid_choice
+CALL PRINT_STRING
+
+JMP STUDENT_MENU
+
+STUDENT_INFORMATION:
+
+CALL FIND_STUDENT
+
+CMP search_found,1
+JNE STUDENT_INFO_NOT_FOUND
+
+LEA SI,msg_id
+CALL PRINT_STRING
+
+LEA SI,current_user
+CALL PRINT_STRING
+
+CALL NEWLINE
+
+LEA SI,msg_student_name
+CALL PRINT_STRING
+
+MOV BX,found_index
+MOV AX,BX
+MOV DX,20
+MUL DX
+
+LEA SI,student_names
+ADD SI,AX
+
+CALL PRINT_STRING
+CALL NEWLINE
+
+LEA SI,msg_student_dept
+CALL PRINT_STRING
+
+MOV BX,found_index
+MOV AX,BX
+MOV DX,10
+MUL DX
+
+LEA SI,student_depts
+ADD SI,AX
+
+CALL PRINT_STRING
+CALL NEWLINE
+
+LEA SI,msg_student_mark
+CALL PRINT_STRING
+
+MOV BX,found_index
+LEA SI,student_marks
+ADD SI,BX
+
+XOR AX,AX
+MOV AL,[SI]
+
+CALL PRINT_NUMBER
+CALL NEWLINE
+
+JMP STUDENT_MENU
+
+STUDENT_INFO_NOT_FOUND:
+
+LEA SI,msg_not_found
+CALL PRINT_STRING
+
+JMP STUDENT_MENU
+
+MAIN ENDP
+
+
+UPDATE_STUDENT PROC
+
+LEA SI,msg_search
+CALL PRINT_STRING
+
+LEA DI,temp_id
+CALL READ_STRING
+
+LEA SI,temp_id
+LEA DI,current_user
+CALL COPY_STRING
+
+CALL FIND_STUDENT
+
+CMP search_found,1
+JNE UPDATE_NOT_FOUND
+
+LEA SI,msg_found
+CALL PRINT_STRING
+
+LEA SI,msg_update
+CALL PRINT_STRING
+
+CALL READ_CHAR
+
+CMP AL,'1'
+JE UPDATE_NAME
+
+CMP AL,'2'
+JE UPDATE_DEPARTMENT
+
+JMP UPDATE_DONE
+
+UPDATE_NAME:
+
+LEA SI,msg_name
+CALL PRINT_STRING
+
+LEA DI,temp_name
+CALL READ_STRING
+
+MOV BX,found_index
+MOV AX,BX
+MOV DX,20
+MUL DX
+
+LEA DI,student_names
+ADD DI,AX
+
+LEA SI,temp_name
+CALL COPY_STRING
+
+LEA SI,msg_updated
+CALL PRINT_STRING
+
+JMP UPDATE_DONE
+
+UPDATE_DEPARTMENT:
+
+LEA SI,msg_dept
+CALL PRINT_STRING
+
+LEA DI,temp_dept
+CALL READ_STRING
+
+MOV BX,found_index
+MOV AX,BX
+MOV DX,10
+MUL DX
+
+LEA DI,student_depts
+ADD DI,AX
+
+LEA SI,temp_dept
+CALL COPY_STRING
+
+LEA SI,msg_updated
+CALL PRINT_STRING
+
+UPDATE_DONE:
+
+RET
+
+UPDATE_NOT_FOUND:
+
+LEA SI,msg_not_found
+CALL PRINT_STRING
+
+RET
+
+UPDATE_STUDENT ENDP
+
+
+DELETE_STUDENT PROC
+
+LEA SI,msg_search
+CALL PRINT_STRING
+
+LEA DI,temp_id
+CALL READ_STRING
+
+LEA SI,temp_id
+LEA DI,current_user
+CALL COPY_STRING
+
+CALL FIND_STUDENT
+
+CMP search_found,1
+JNE DELETE_NOT_FOUND
+
+LEA SI,msg_found
+CALL PRINT_STRING
+
+LEA SI,msg_delete
+CALL PRINT_STRING
+
+CALL READ_CHAR
+
+CMP AL,'Y'
+JE DELETE_RECORD
+
+CMP AL,'y'
+JE DELETE_RECORD
+
+RET
+
+DELETE_RECORD:
+
+MOV BX,found_index
+MOV CX,BX
+INC CX
+
+DELETE_ID_LOOP:
+
+CMP CL,student_count
+JAE DELETE_NAMES
+
+MOV AX,CX
+MOV DX,10
+MUL DX
+
+LEA SI,student_ids
+ADD SI,AX
+
+MOV AX,CX
+DEC AX
+MOV DX,10
+MUL DX
+
+LEA DI,student_ids
+ADD DI,AX
+
+PUSH CX
+
+MOV CX,10
+
+COPY_ID_LOOP:
+
+MOV AL,[SI]
+MOV [DI],AL
+
+INC SI
+INC DI
+
+LOOP COPY_ID_LOOP
+
+POP CX
+
+INC CX
+JMP DELETE_ID_LOOP
+
+DELETE_NAMES:
+
+MOV CX,BX
+INC CX
+
+DELETE_NAME_LOOP:
+
+CMP CL,student_count
+JAE DELETE_DEPARTMENTS
+
+MOV AX,CX
+MOV DX,20
+MUL DX
+
+LEA SI,student_names
+ADD SI,AX
+
+MOV AX,CX
+DEC AX
+MOV DX,20
+MUL DX
+
+LEA DI,student_names
+ADD DI,AX
+
+PUSH CX
+
+MOV CX,20
+
+COPY_NAME_LOOP:
+
+MOV AL,[SI]
+MOV [DI],AL
+
+INC SI
+INC DI
+
+LOOP COPY_NAME_LOOP
+
+POP CX
+
+INC CX
+JMP DELETE_NAME_LOOP
+
+DELETE_DEPARTMENTS:
+
+MOV CX,BX
+INC CX
+
+DELETE_DEPT_LOOP:
+
+CMP CL,student_count
+JAE DELETE_MARKS
+
+MOV AX,CX
+MOV DX,10
+MUL DX
+
+LEA SI,student_depts
+ADD SI,AX
+
+MOV AX,CX
+DEC AX
+MOV DX,10
+MUL DX
+
+LEA DI,student_depts
+ADD DI,AX
+
+PUSH CX
+
+MOV CX,10
+
+COPY_DEPT_LOOP:
+
+MOV AL,[SI]
+MOV [DI],AL
+
+INC SI
+INC DI
+
+LOOP COPY_DEPT_LOOP
+
+POP CX
+
+INC CX
+JMP DELETE_DEPT_LOOP
+
+DELETE_MARKS:
+
+MOV CX,BX
+INC CX
+
+DELETE_MARK_LOOP:
+
+CMP CL,student_count
+JAE DELETE_FINISH
+
+LEA SI,student_marks
+ADD SI,CX
+
+LEA DI,student_marks
+
+MOV AX,CX
+DEC AX
+ADD DI,AX
+
+MOV AL,[SI]
+MOV [DI],AL
+
+INC CX
+JMP DELETE_MARK_LOOP
+
+DELETE_FINISH:
+
+DEC student_count
+
+LEA SI,msg_deleted
+CALL PRINT_STRING
+
+RET
+
+DELETE_NOT_FOUND:
+
+LEA SI,msg_not_found
+CALL PRINT_STRING
+
+RET
+
+DELETE_STUDENT ENDP
+
+
+REGISTER_STUDENT PROC
+
+MOV AL,student_count
+CMP AL,20
+JAE REGISTER_FULL
+
+LEA SI,msg_register
+CALL PRINT_STRING
+
+LEA DI,temp_id
+CALL READ_STRING
+
+LEA SI,temp_id
+LEA DI,current_user
+CALL COPY_STRING
+
+CALL FIND_STUDENT
+
+CMP search_found,1
+JE DUPLICATE
+
+LEA SI,msg_name
+CALL PRINT_STRING
+
+LEA DI,temp_name
+CALL READ_STRING
+
+LEA SI,msg_dept
+CALL PRINT_STRING
+
+LEA DI,temp_dept
+CALL READ_STRING
+
+XOR BX,BX
+MOV BL,student_count
+
+MOV AX,BX
+MOV DX,10
+MUL DX
+
+LEA DI,student_ids
+ADD DI,AX
+
+LEA SI,temp_id
+CALL COPY_STRING
+
+XOR BX,BX
+MOV BL,student_count
+
+MOV AX,BX
+MOV DX,20
+MUL DX
+
+LEA DI,student_names
+ADD DI,AX
+
+LEA SI,temp_name
+CALL COPY_STRING
+
+XOR BX,BX
+MOV BL,student_count
+
+MOV AX,BX
+MOV DX,10
+MUL DX
+
+LEA DI,student_depts
+ADD DI,AX
+
+LEA SI,temp_dept
+CALL COPY_STRING
+
+INC student_count
+
+LEA SI,msg_registered
+CALL PRINT_STRING
+
+RET
+
+DUPLICATE:
+
+LEA SI,msg_duplicate
+CALL PRINT_STRING
+
+RET
+
+REGISTER_FULL:
+
+LEA SI,msg_full
+CALL PRINT_STRING
+
+RET
+
+REGISTER_STUDENT ENDP
+
+
+ENTER_MARK PROC
+
+LEA SI,msg_search
+CALL PRINT_STRING
+
+LEA DI,temp_id
+CALL READ_STRING
+
+LEA SI,temp_id
+LEA DI,current_user
+CALL COPY_STRING
+
+CALL FIND_STUDENT
+
+CMP search_found,1
+JNE MARK_NOT_FOUND
+
+LEA SI,msg_mark
+CALL PRINT_STRING
+
+CALL READ_NUMBER
+
+CMP AX,100
+JA MARK_INVALID
+
+MOV BX,found_index
+
+LEA DI,student_marks
+ADD DI,BX
+
+MOV [DI],AL
+
+LEA SI,msg_mark_saved
+CALL PRINT_STRING
+
+RET
+
+MARK_INVALID:
+
+LEA SI,msg_invalid_mark
+CALL PRINT_STRING
+
+RET
+
+MARK_NOT_FOUND:
+
+LEA SI,msg_not_found
+CALL PRINT_STRING
+
+RET
+
+ENTER_MARK ENDP
+
+
+GRADE_DISTRIBUTION PROC
+
+MOV grade_a,0
+MOV grade_b,0
+MOV grade_c,0
+MOV grade_d,0
+
+MOV CL,student_count
+XOR CH,CH
+
+CMP CX,0
+JE DISPLAY_GRADES
+
+LEA SI,student_marks
+
+GRADE_LOOP:
+
+MOV AL,[SI]
+
+CMP AL,80
+JAE GRADE_A
+
+CMP AL,60
+JAE GRADE_B
+
+CMP AL,40
+JAE GRADE_C
+
+INC grade_d
+JMP NEXT_GRADE
+
+GRADE_A:
+
+INC grade_a
+JMP NEXT_GRADE
+
+GRADE_B:
+
+INC grade_b
+JMP NEXT_GRADE
+
+GRADE_C:
+
+INC grade_c
+
+NEXT_GRADE:
+
+INC SI
+LOOP GRADE_LOOP
+
+DISPLAY_GRADES:
+
+LEA SI,msg_grade
+CALL PRINT_STRING
+
+LEA SI,msg_grade_a
+CALL PRINT_STRING
+
+XOR AX,AX
+MOV AL,grade_a
+CALL PRINT_NUMBER
+
+LEA SI,msg_student
+CALL PRINT_STRING
+
+XOR AX,AX
+MOV AL,grade_a
+CALL CALCULATE_PERCENT
+CALL PRINT_NUMBER
+
+LEA SI,msg_percent
+CALL PRINT_STRING
+
+LEA SI,msg_grade_b
+CALL PRINT_STRING
+
+XOR AX,AX
+MOV AL,grade_b
+CALL PRINT_NUMBER
+
+LEA SI,msg_student
+CALL PRINT_STRING
+
+XOR AX,AX
+MOV AL,grade_b
+CALL CALCULATE_PERCENT
+CALL PRINT_NUMBER
+
+LEA SI,msg_percent
+CALL PRINT_STRING
+
+LEA SI,msg_grade_c
+CALL PRINT_STRING
+
+XOR AX,AX
+MOV AL,grade_c
+CALL PRINT_NUMBER
+
+LEA SI,msg_student
+CALL PRINT_STRING
+
+XOR AX,AX
+MOV AL,grade_c
+CALL CALCULATE_PERCENT
+CALL PRINT_NUMBER
+
+LEA SI,msg_percent
+CALL PRINT_STRING
+
+LEA SI,msg_grade_d
+CALL PRINT_STRING
+
+XOR AX,AX
+MOV AL,grade_d
+CALL PRINT_NUMBER
+
+LEA SI,msg_student
+CALL PRINT_STRING
+
+XOR AX,AX
+MOV AL,grade_d
+CALL CALCULATE_PERCENT
+CALL PRINT_NUMBER
+
+LEA SI,msg_percent
+CALL PRINT_STRING
+
+RET
+
+GRADE_DISTRIBUTION ENDP
+
+
+CALCULATE_PERCENT PROC
+
+CMP student_count,0
+JE ZERO_PERCENT
+
+MOV BX,100
+MUL BX
+
+XOR BX,BX
+MOV BL,student_count
+
+DIV BX
+
+RET
+
+ZERO_PERCENT:
+
+MOV AX,0
+
+RET
+
+CALCULATE_PERCENT ENDP
+
+
+FIND_STUDENT PROC
+
+MOV search_found,0
+
+XOR BX,BX
+
+MOV CL,student_count
+XOR CH,CH
+
+CMP CX,0
+JE FIND_DONE
+
+FIND_LOOP:
+
+MOV AX,BX
+MOV DX,10
+MUL DX
+
+LEA SI,student_ids
+ADD SI,AX
+
+LEA DI,current_user
+CALL COMPARE_STRINGS
+
+CMP AL,1
+JE STUDENT_FOUND
+
+INC BX
+LOOP FIND_LOOP
+
+JMP FIND_DONE
+
+STUDENT_FOUND:
+
+MOV found_index,BX
+MOV search_found,1
+
+FIND_DONE:
+
+RET
+
+FIND_STUDENT ENDP
+
+
+COMPARE_STRINGS PROC
+
+COMPARE_LOOP:
+
+MOV AL,[SI]
+MOV AH,[DI]
+
+CMP AL,AH
+JNE NOT_EQUAL
+
+CMP AL,0
+JE EQUAL
+
+INC SI
+INC DI
+
+JMP COMPARE_LOOP
+
+EQUAL:
+
+MOV AL,1
+RET
+
+NOT_EQUAL:
+
+MOV AL,0
+RET
+
+COMPARE_STRINGS ENDP
+
+
+COPY_STRING PROC
+
+COPY_LOOP:
+
+MOV AL,[SI]
+MOV [DI],AL
+
+CMP AL,0
+JE COPY_DONE
+
+INC SI
+INC DI
+
+JMP COPY_LOOP
+
+COPY_DONE:
+
+RET
+
+COPY_STRING ENDP
+
+
+READ_STRING PROC
+
+READ_LOOP:
+
+MOV AH,01H
+INT 21H
+
+CMP AL,13
+JE READ_DONE
+
+MOV [DI],AL
+INC DI
+
+JMP READ_LOOP
+
+READ_DONE:
+
+MOV BYTE PTR [DI],0
+
+CALL NEWLINE
+
+RET
+
+READ_STRING ENDP
+
+
+READ_CHAR PROC
+
+MOV AH,01H
+INT 21H
+
+CALL NEWLINE
+
+RET
+
+READ_CHAR ENDP
+
+
+READ_NUMBER PROC
+
+XOR BX,BX
+
+READ_NUMBER_LOOP:
+
+MOV AH,01H
+INT 21H
+
+CMP AL,13
+JE READ_NUMBER_DONE
+
+SUB AL,'0'
+XOR AH,AH
+
+PUSH AX
+
+MOV AX,BX
+MOV DX,10
+MUL DX
+MOV BX,AX
+
+POP AX
+
+ADD BX,AX
+
+JMP READ_NUMBER_LOOP
+
+READ_NUMBER_DONE:
+
+CALL NEWLINE
+
+MOV AX,BX
+
+RET
+
+READ_NUMBER ENDP
+
+
+PRINT_NUMBER PROC
+
+CMP AX,0
+JNE NUMBER_START
+
+MOV DL,'0'
+MOV AH,02H
+INT 21H
+
+RET
+
+NUMBER_START:
+
+XOR CX,CX
+MOV BX,10
+
+NUMBER_LOOP:
+
+XOR DX,DX
+DIV BX
+
+PUSH DX
+
+INC CX
+
+CMP AX,0
+JNE NUMBER_LOOP
+
+PRINT_DIGITS:
+
+POP DX
+
+ADD DL,'0'
+
+MOV AH,02H
+INT 21H
+
+LOOP PRINT_DIGITS
+
+RET
+
+PRINT_NUMBER ENDP
+
+
+PRINT_STRING PROC
+
+PRINT_LOOP:
+
+MOV AL,[SI]
+
+CMP AL,0
+JE PRINT_DONE
+
+MOV DL,AL
+MOV AH,02H
+INT 21H
+
+INC SI
+
+JMP PRINT_LOOP
+
+PRINT_DONE:
+
+RET
+
+PRINT_STRING ENDP
+
+
+NEWLINE PROC
+
+MOV AH,02H
+MOV DL,13
+INT 21H
+
+MOV DL,10
+INT 21H
+
+RET
+
+NEWLINE ENDP
+
+
+END MAIN
